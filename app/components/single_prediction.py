@@ -1,7 +1,5 @@
 # app/components/single_prediction.py
 import streamlit as st
-import pandas as pd
-import matplotlib.pyplot as plt
 
 from src.prediction_policy import (
     CHURN_DECISION_THRESHOLD,
@@ -9,139 +7,138 @@ from src.prediction_policy import (
     LOW_RISK_THRESHOLD,
 )
 
+RESULT_KEY = "single_prediction_result"
+
 
 class SinglePredictionComponent:
-    """Component for single customer prediction"""
-    
+    """Component for single customer prediction.
+
+    Layout: the form is on the left, the result is on the right,
+    so everything fits on one screen without scrolling.
+    """
+
     def __init__(self, predictor, visualizer):
         self.predictor = predictor
         self.visualizer = visualizer
-    
+
     def render(self):
-        """Displaying the form and results"""
-        st.header("Prediction for a Single Customer")
-        st.markdown("Enter customer data to get a prediction.")
         st.caption(
             f"Churn cutoff: {CHURN_DECISION_THRESHOLD:.0%} (equal-cost assumption). "
             f"Risk bands: Low < {LOW_RISK_THRESHOLD:.0%}, "
             f"Medium < {HIGH_RISK_THRESHOLD:.0%}, High >= {HIGH_RISK_THRESHOLD:.0%}."
         )
-        
-        col1, col2, col3 = st.columns(3)
-        
-        with col1:
-            st.subheader("Subscription Data")
-            is_tv = st.selectbox(
-                "TV Subscription", [0, 1],
-                format_func=lambda x: "Yes" if x else "No"
-            )
-            is_movie = st.selectbox(
-                "Movie Package Subscription", [0, 1],
-                format_func=lambda x: "Yes" if x else "No"
-            )
-            subscription_age = st.number_input(
-                "Subscription Duration (months)",
-                min_value=0.0, max_value=120.0, value=12.0, step=0.5
-            )
-            
-        
-        with col2:
-            st.subheader("Usage Data")            
-            service_failures = st.number_input(
-                "Service Failure Count",
-                min_value=0, max_value=50, value=0, step=1
-            )
-            download_avg = st.number_input(
-                "Average Download (Mbps)",
-                min_value=0.0, max_value=500.0, value=20.0, step=5.0
-            )
-            upload_avg = st.number_input(
-                "Average Upload (Mbps)",
-                min_value=0.0, max_value=100.0, value=5.0, step=1.0
-            )
-           
 
-        with col3:
-            st.subheader("Contract Data")
-            remaining_contract = st.number_input(
-                "Remaining Contract (months)",
-                 min_value=0.0, max_value=36.0, value=6.0, step=0.5
-            )
-            bill_avg = st.number_input(
-                "Average Bill",
-                min_value=0.0, max_value=500.0, value=50.0, step=5.0
-            )
-            download_over_limit = st.selectbox(
-                "Times Over Download Limit", list(range(8)),
-                help="This training field is a count with observed values from 0 to 7."
-            )
+        form_col, result_col = st.columns([1.15, 1], gap="large")
 
+        with form_col:
+            customer_data = self._render_form()
 
+        with result_col:
+            if customer_data is not None:
+                try:
+                    st.session_state[RESULT_KEY] = self.predictor.predict_single(customer_data)
+                except Exception as e:
+                    st.session_state.pop(RESULT_KEY, None)
+                    st.error(f"Error during prediction: {e}")
 
-        
-        if st.button("Predict Churn", type="primary"):
-            customer_data = {
-                'is_tv_subscriber': is_tv,
-                'is_movie_package_subscriber': is_movie,
-                'subscription_age': subscription_age,
-                'bill_avg': bill_avg,
-                'remaining_contract': remaining_contract,
-                'service_failure_count': service_failures,
-                'download_avg': download_avg,
-                'upload_avg': upload_avg,
-                'download_over_limit': download_over_limit
-            }
-            
-            try:
-                result = self.predictor.predict_single(customer_data)
+            result = st.session_state.get(RESULT_KEY)
+            if result is None:
+                st.info("Fill in the customer data and click **Predict Churn**. "
+                        "The result will appear here.")
+            else:
                 self._display_results(result)
-            except Exception as e:
-                st.error(f"Error during prediction: {e}")
-    
+
+    def _render_form(self):
+        """Returns customer_data dict when submitted, otherwise None."""
+        with st.form("single_customer_form", border=True):
+            c1, c2, c3 = st.columns(3)
+
+            with c1:
+                st.markdown("**Subscription**")
+                is_tv = st.selectbox(
+                    "TV Subscription", [0, 1],
+                    format_func=lambda x: "Yes" if x else "No"
+                )
+                is_movie = st.selectbox(
+                    "Movie Package", [0, 1],
+                    format_func=lambda x: "Yes" if x else "No"
+                )
+                subscription_age = st.number_input(
+                    "Duration (months)",
+                    min_value=0.0, max_value=120.0, value=12.0, step=0.5
+                )
+
+            with c2:
+                st.markdown("**Usage**")
+                service_failures = st.number_input(
+                    "Service Failures",
+                    min_value=0, max_value=50, value=0, step=1
+                )
+                download_avg = st.number_input(
+                    "Avg Download (Mbps)",
+                    min_value=0.0, max_value=500.0, value=20.0, step=5.0
+                )
+                upload_avg = st.number_input(
+                    "Avg Upload (Mbps)",
+                    min_value=0.0, max_value=100.0, value=5.0, step=1.0
+                )
+
+            with c3:
+                st.markdown("**Contract**")
+                remaining_contract = st.number_input(
+                    "Remaining (months)",
+                    min_value=0.0, max_value=36.0, value=6.0, step=0.5
+                )
+                bill_avg = st.number_input(
+                    "Average Bill",
+                    min_value=0.0, max_value=500.0, value=50.0, step=5.0
+                )
+                download_over_limit = st.selectbox(
+                    "Times Over Download Limit", list(range(8)),
+                    help="This training field is a count with observed values from 0 to 7."
+                )
+
+            submitted = st.form_submit_button("Predict Churn", type="primary", use_container_width=True)
+
+        if not submitted:
+            return None
+
+        return {
+            'is_tv_subscriber': is_tv,
+            'is_movie_package_subscriber': is_movie,
+            'subscription_age': subscription_age,
+            'bill_avg': bill_avg,
+            'remaining_contract': remaining_contract,
+            'service_failure_count': service_failures,
+            'download_avg': download_avg,
+            'upload_avg': upload_avg,
+            'download_over_limit': download_over_limit,
+        }
+
     def _display_results(self, result):
-        """Displaying prediction results"""
-        st.divider()
-        st.header("Prediction Results")
-        
-        # Information about the model
-        model_used = result.get('model_used', 'N/A')
-        st.info(f"**Model Used:** {model_used}")
-        
+        """Compact result panel: metrics (2x2), gauge, recommendation."""
         prob = result['probability']
         pred = result['prediction']
         risk = result['risk_level']
-        
-        # Metrics
-        col1, col2, col3, col4 = st.columns(4)
-        
-        with col1:
-            st.metric("Churn Probability", f"{prob*100:.1f}%")
-        
-        with col2:
-            st.metric("Risk Level", risk)
-        
-        with col3:
-            st.metric("Prediction", "Churn" if pred else "Stay")
-        
-        with col4:
-            st.metric("Confidence in Prediction", f"{max(prob, 1-prob)*100:.1f}%")
-        
-        # Visualization
-        st.subheader("Risk Visualization")
-        fig = self.visualizer.plot_risk_gauge(prob)
-        st.pyplot(fig)
-        plt.close()
-        
-        # Recommendations
-        st.subheader("Recommendations")
+
+        m1, m2 = st.columns(2)
+        m1.metric("Churn Probability", f"{prob*100:.1f}%")
+        m2.metric("Risk Level", risk)
+        m3, m4 = st.columns(2)
+        m3.metric("Prediction", "Churn" if pred else "Stay")
+        m4.metric("Confidence", f"{max(prob, 1-prob)*100:.1f}%")
+
+        st.plotly_chart(
+            self.visualizer.plot_risk_gauge_compact(prob),
+            width='stretch',
+            key="single_gauge",
+        )
+
         rec = self.visualizer.get_recommendation(prob)
-        
+        body = f"**{rec['title']}**\n\n" + "\n".join(f"- {a}" for a in rec['actions'])
         if rec['type'] == 'error':
-            st.error(f"**{rec['title']}**")
+            st.error(body)
         elif rec['type'] == 'warning':
-            st.warning(f"**{rec['title']}**")
+            st.warning(body)
         else:
-            st.success(f"**{rec['title']}**")
-        
-        for action in rec['actions']:
-            st.write(f"- {action}")
+            st.success(body)

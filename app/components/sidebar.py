@@ -9,7 +9,16 @@ class Sidebar:
         """Displaying the sidebar. Returns (selected_model, mode)."""
         with st.sidebar:
             st.header("Settings")
-            
+
+            # === Working mode ===
+            mode = st.radio(
+                "Working mode:",
+                ["Single Client", "Batch Processing (CSV file)"],
+                key="working_mode"
+            )
+
+            st.divider()
+
             # Model selection
             if available_models:
                 selected_model = st.selectbox(
@@ -25,7 +34,7 @@ class Sidebar:
             
             # Displaying metrics for the selected model
             if selected_model and model_results is not None:
-                st.header("Model Metrics")
+                st.subheader("Model Metrics")
                 
                 model_row = model_results[model_results['Model'] == selected_model]
                 if not model_row.empty:
@@ -45,16 +54,6 @@ class Sidebar:
             
             st.divider()
             
-            # === Working mode ===
-            #st.header("Working Mode")
-            mode = st.radio(
-                "Select working mode:",
-                ["Single Client", "Batch Processing (CSV file)"],
-                key="working_mode"
-            )
-            
-            st.divider()
-            
             # Reset button
             if st.button("Reset Results", use_container_width=True):
                 st.cache_data.clear()
@@ -68,8 +67,7 @@ class Sidebar:
         if model_results is None or len(model_results) == 0:
             return
         
-        st.header("\U0001F4CA Comparison of Models")
-        st.markdown("All trained models, sorted by ROC-AUC (best first). The current model is highlighted.")
+        st.caption("All trained models, sorted by ROC-AUC (best first). The current model is marked with \u25B6.")
         
         # Prepare display DataFrame
         display_df = model_results.copy()
@@ -109,16 +107,10 @@ class Sidebar:
         # Add rank
         display_df.insert(0, 'Rank', range(1, len(display_df) + 1))
         
-        # Render as table — NEW API: width='stretch' instead of use_container_width=True
-        st.dataframe(
-            display_df,
-            width='stretch',       # <- new API
-            hide_index=True,
-        )
-        
-        # Bar chart — fallback (to make it more visual)
-        with st.expander("Visual comparison (ROC-AUC)", expanded=True):
-            # Simplified to built-in horizontal bar chart for maximum compatibility
+        table_col, chart_col = st.columns([3, 2], gap="large")
+        with table_col:
+            st.dataframe(display_df, width='stretch', hide_index=True)
+        with chart_col:
             chart_df = model_results.set_index('Model')['roc_auc'].sort_values(ascending=False)
-            st.bar_chart(chart_df, horizontal=False, height=300, width='stretch', color="#276ECA")
-            st.caption(f"\U00002705 Selected: **{selected_model}**")
+            st.bar_chart(chart_df, height=300, width='stretch', color="#276ECA")
+            st.caption(f"Selected: **{selected_model}**")
