@@ -43,6 +43,7 @@ class BatchPredictionComponent:
 
         uploaded_file = st.file_uploader(
             "Upload CSV file", type=['csv'],
+            key=f"batch_uploader_{st.session_state.get('reset_counter', 0)}",
             help="File must contain the same columns as the training data"
         )
 

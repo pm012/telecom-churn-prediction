@@ -50,52 +50,56 @@ class SinglePredictionComponent:
 
     def _render_form(self):
         """Returns customer_data dict when submitted, otherwise None."""
-        with st.form("single_customer_form", border=True):
+        n = st.session_state.get("reset_counter", 0)
+        with st.form(f"single_customer_form_{n}", border=True):
             c1, c2, c3 = st.columns(3)
 
             with c1:
                 st.markdown("**Subscription**")
                 is_tv = st.selectbox(
                     "TV Subscription", [0, 1],
-                    format_func=lambda x: "Yes" if x else "No"
+                    format_func=lambda x: "Yes" if x else "No",
+                    key=f"s_tv_{n}"
                 )
                 is_movie = st.selectbox(
                     "Movie Package", [0, 1],
-                    format_func=lambda x: "Yes" if x else "No"
+                    format_func=lambda x: "Yes" if x else "No",
+                    key=f"s_movie_{n}"
                 )
                 subscription_age = st.number_input(
                     "Duration (months)",
-                    min_value=0.0, max_value=120.0, value=12.0, step=0.5
+                    min_value=0.0, max_value=120.0, value=12.0, step=0.5, key=f"s_age_{n}"
                 )
 
             with c2:
                 st.markdown("**Usage**")
                 service_failures = st.number_input(
                     "Service Failures",
-                    min_value=0, max_value=50, value=0, step=1
+                    min_value=0, max_value=50, value=0, step=1, key=f"s_fail_{n}"
                 )
                 download_avg = st.number_input(
                     "Avg Download (Mbps)",
-                    min_value=0.0, max_value=500.0, value=20.0, step=5.0
+                    min_value=0.0, max_value=500.0, value=20.0, step=5.0, key=f"s_down_{n}"
                 )
                 upload_avg = st.number_input(
                     "Avg Upload (Mbps)",
-                    min_value=0.0, max_value=100.0, value=5.0, step=1.0
+                    min_value=0.0, max_value=100.0, value=5.0, step=1.0, key=f"s_up_{n}"
                 )
 
             with c3:
                 st.markdown("**Contract**")
                 remaining_contract = st.number_input(
                     "Remaining (months)",
-                    min_value=0.0, max_value=36.0, value=6.0, step=0.5
+                    min_value=0.0, max_value=36.0, value=6.0, step=0.5, key=f"s_rem_{n}"
                 )
                 bill_avg = st.number_input(
                     "Average Bill",
-                    min_value=0.0, max_value=500.0, value=50.0, step=5.0
+                    min_value=0.0, max_value=500.0, value=50.0, step=5.0, key=f"s_bill_{n}"
                 )
                 download_over_limit = st.selectbox(
                     "Times Over Download Limit", list(range(8)),
-                    help="This training field is a count with observed values from 0 to 7."
+                    help="This training field is a count with observed values from 0 to 7.",
+                    key=f"s_over_{n}"
                 )
 
             submitted = st.form_submit_button("Predict Churn", type="primary", use_container_width=True)

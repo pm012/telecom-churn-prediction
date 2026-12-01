@@ -57,6 +57,13 @@ class Sidebar:
             # Reset button
             if st.button("Reset Results", use_container_width=True):
                 st.cache_data.clear()
+                # Drop stored results and bump the counter, which gives the
+                # form and the file uploader new widget identities (= emptied)
+                for key in ("single_prediction_result",
+                            "batch_prediction_results",
+                            "batch_prediction_file_id"):
+                    st.session_state.pop(key, None)
+                st.session_state["reset_counter"] = st.session_state.get("reset_counter", 0) + 1
                 st.rerun()
             
             return selected_model, mode
