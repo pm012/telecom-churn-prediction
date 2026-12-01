@@ -118,6 +118,17 @@ class Sidebar:
         with table_col:
             st.dataframe(display_df, width='stretch', hide_index=True)
         with chart_col:
-            chart_df = model_results.set_index('Model')['roc_auc'].sort_values(ascending=False)
-            st.bar_chart(chart_df, height=300, width='stretch', color="#276ECA")
-            st.caption(f"Selected: **{selected_model}**")
+            import plotly.graph_objects as go
+            chart_df = model_results.sort_values('roc_auc', ascending=True)
+            colors = ['#E74C3C' if m == selected_model else '#276ECA' for m in chart_df['Model']]
+            fig = go.Figure(go.Bar(
+                x=chart_df['roc_auc'], y=chart_df['Model'], orientation='h',
+                marker_color=colors, text=chart_df['roc_auc'].map('{:.4f}'.format),
+                textposition='outside', cliponaxis=False,
+            ))
+            lo = max(0.0, float(chart_df['roc_auc'].min()) - 0.02)
+            fig.update_layout(
+                title=dict(text="ROC-AUC (axis zoomed)", font=dict(size=14)),
+                xaxis=dict(range=[lo, 1.0]), margin=dict(t=40, b=10, l=10, r=50), height=320,
+            )
+            st.plotly_chart(fig, width='stretch', key="cmp_rank_bar")

@@ -26,6 +26,7 @@ from app.core.visualizer import ResultVisualizer
 from app.components.sidebar import Sidebar
 from app.components.single_prediction import SinglePredictionComponent
 from app.components.batch_prediction import BatchPredictionComponent
+from app.components.model_comparison import ModelComparisonComponent
 
 # --- Compact layout: less empty space at the top/bottom, tighter gaps ---
 st.markdown(
@@ -85,7 +86,7 @@ with tab_predict:
         BatchPredictionComponent(predictor).render()
 
 with tab_models:
-    Sidebar.render_model_comparison(model_results, selected_model)
+    ModelComparisonComponent.render(model_results, selected_model, models, preprocessor.feature_columns)
 
 # Footer
 st.caption(f"© {datetime.now().year} Serhii Kroshka. All rights reserved.")
