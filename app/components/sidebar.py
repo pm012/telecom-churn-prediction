@@ -9,7 +9,16 @@ class Sidebar:
         """Displaying the sidebar. Returns (selected_model, mode)."""
         with st.sidebar:
             st.header("Settings")
-            
+
+            # === Working mode ===
+            mode = st.radio(
+                "Working mode:",
+                ["Single Client", "Batch Processing (CSV file)"],
+                key="working_mode"
+            )
+
+            st.divider()
+
             # Model selection
             if available_models:
                 selected_model = st.selectbox(
@@ -25,7 +34,7 @@ class Sidebar:
             
             # Displaying metrics for the selected model
             if selected_model and model_results is not None:
-                st.header("Model Metrics")
+                st.subheader("Model Metrics")
                 
                 model_row = model_results[model_results['Model'] == selected_model]
                 if not model_row.empty:
@@ -45,19 +54,16 @@ class Sidebar:
             
             st.divider()
             
-            # === Working mode ===
-            #st.header("Working Mode")
-            mode = st.radio(
-                "Select working mode:",
-                ["Single Client", "Batch Processing (CSV file)"],
-                key="working_mode"
-            )
-            
-            st.divider()
-            
             # Reset button
             if st.button("Reset Results", use_container_width=True):
                 st.cache_data.clear()
+                # Drop stored results and bump the counter, which gives the
+                # form and the file uploader new widget identities (= emptied)
+                for key in ("single_prediction_result",
+                            "batch_prediction_results",
+                            "batch_prediction_file_id"):
+                    st.session_state.pop(key, None)
+                st.session_state["reset_counter"] = st.session_state.get("reset_counter", 0) + 1
                 st.rerun()
             
             return selected_model, mode
@@ -68,8 +74,7 @@ class Sidebar:
         if model_results is None or len(model_results) == 0:
             return
         
-        st.header("\U0001F4CA Comparison of Models")
-        st.markdown("All trained models, sorted by ROC-AUC (best first). The current model is highlighted.")
+        st.caption("All trained models, sorted by ROC-AUC (best first). The current model is marked with \u25B6.")
         
         # Prepare display DataFrame
         display_df = model_results.copy()
@@ -109,16 +114,21 @@ class Sidebar:
         # Add rank
         display_df.insert(0, 'Rank', range(1, len(display_df) + 1))
         
-        # Render as table — NEW API: width='stretch' instead of use_container_width=True
-        st.dataframe(
-            display_df,
-            width='stretch',       # <- new API
-            hide_index=True,
-        )
-        
-        # Bar chart — fallback (to make it more visual)
-        with st.expander("Visual comparison (ROC-AUC)", expanded=True):
-            # Simplified to built-in horizontal bar chart for maximum compatibility
-            chart_df = model_results.set_index('Model')['roc_auc'].sort_values(ascending=False)
-            st.bar_chart(chart_df, horizontal=False, height=300, width='stretch', color="#276ECA")
-            st.caption(f"\U00002705 Selected: **{selected_model}**")
+        table_col, chart_col = st.columns([3, 2], gap="large")
+        with table_col:
+            st.dataframe(display_df, width='stretch', hide_index=True)
+        with chart_col:
+            import plotly.graph_objects as go
+            chart_df = model_results.sort_values('roc_auc', ascending=True)
+            colors = ['#E74C3C' if m == selected_model else '#276ECA' for m in chart_df['Model']]
+            fig = go.Figure(go.Bar(
+                x=chart_df['roc_auc'], y=chart_df['Model'], orientation='h',
+                marker_color=colors, text=chart_df['roc_auc'].map('{:.4f}'.format),
+                textposition='outside', cliponaxis=False,
+            ))
+            lo = max(0.0, float(chart_df['roc_auc'].min()) - 0.02)
+            fig.update_layout(
+                title=dict(text="ROC-AUC (axis zoomed)", font=dict(size=14)),
+                xaxis=dict(range=[lo, 1.0]), margin=dict(t=40, b=10, l=10, r=50), height=320,
+            )
+            st.plotly_chart(fig, width='stretch', key="cmp_rank_bar")

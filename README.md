@@ -55,6 +55,24 @@ The latest training run evaluated seven models using repeated stratified three-f
 
 On the 14,455-row holdout, LightGBM classified 13,628 cases correctly (94.28%), with 6,094 true negatives, 351 false positives, 476 false negatives, and 7,534 true positives. The Brier score is 0.0448. Gradient Boosting has the highest holdout Accuracy and F1 and the lowest Brier score; XGBoost has the highest Precision. See [the comprehensive results report](docs/report.md) and [EDA analysis](docs/eda_analysis.md) for plots, segment diagnostics, and caveats.
 
+## Streamlit application
+
+The interface is designed to fit on one screen.
+
+- **Sidebar:** working mode (single customer / batch CSV), model selection, holdout metrics of the selected model, and *Reset Results* (clears stored results and form inputs).
+- **Prediction tab, Single Client:** the input form is on the left and the result on the right: churn probability, risk level, predicted class, confidence, a risk gauge, and retention recommendations.
+- **Prediction tab, Batch Processing:** upload a CSV and get an *Overview* (churn count and rate, high-risk customers, risk distribution, probability histogram) and a *Detailed results* tab with a table and CSV download.
+- **Model comparison tab:**
+  - *Ranking*: metrics table and ROC-AUC chart for all trained models;
+  - *ROC curves*: all models on one plot (the selected model is highlighted, with an optional zoom);
+  - *Confusion matrix*: for the selected model, with a decision-threshold slider that shows the precision/recall trade-off;
+  - *Feature importance*: top-10 features for the selected model (not available for models without importances, e.g. KNN).
+
+The ROC curves and confusion matrix use `models/holdout_predictions.csv`, which stores holdout probabilities of every model. It is created by `python -m src.export_holdout_predictions` using the same stratified 80/20 split (`random_state=42`) as the evaluation. If the file is missing, these two sub-tabs show a hint and the rest of the app works as usual.
+
+<!--TBD -->
+<!-- Add screenshots here, e.g. docs/screenshots/single_prediction.png, batch_overview.png, model_comparison.png -->
+
 ## Run locally
 The project pins Python 3.12.14 in `.python-version`. Create an environment and install dependencies:
 ```bash
@@ -66,6 +84,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 python src/model_training.py
 python src/model_evaluation.py
+python -m src.export_holdout_predictions   # holdout probabilities for the model comparison tab
 streamlit run app/main.py
 ```
 
@@ -89,8 +108,12 @@ For the model evaluation, saved plots, and interpretation caveats, see [docs/rep
 ```text
 telecom-churn-prediction/
 ├── app/
+│   ├── assets/
+│   │   └── favicon.png
 │   ├── components/
 │   │   ├── batch_prediction.py
+│   │   ├── model_comparison.py
+│   │   ├── sidebar.py
 │   │   └── single_prediction.py
 │   ├── core/
 │   │   ├── model_manager.py
@@ -105,9 +128,11 @@ telecom-churn-prediction/
 ├── docs/
 │   ├── eda_analysis.md
 │   ├── report.md
-│   └── technical_spec_en.md
+│   ├── technical_spec_en.md
+│   └── technical_spec_ua.md
 ├── models/
 │   ├── best_model.pkl
+│   ├── holdout_predictions.csv
 │   ├── model_results.csv
 │   ├── plots/
 │   │   ├── calibration_curve.png
@@ -122,6 +147,7 @@ telecom-churn-prediction/
 │   └── 01_eda_and_modeling.ipynb
 ├── src/
 │   ├── data_preprocessing.py
+│   ├── export_holdout_predictions.py
 │   ├── model_evaluation.py
 │   ├── prediction_policy.py
 │   └── model_training.py
@@ -130,6 +156,9 @@ telecom-churn-prediction/
 │   ├── test_prediction_policy.py
 │   ├── test_prediction_pipeline.py
 │   └── test_preprocessing.py
+├── create_test_csv.py
+├── test_batch_data.csv
+├── run_all.sh
 ├── Dockerfile
 ├── docker-compose.yml
 ├── pytest.ini
@@ -208,6 +237,21 @@ telecom-churn-prediction/
 
 Матриця помилок для обраної LightGBM: 6 094 true negatives, 351 false positives, 476 false negatives і 7 534 true positives. Поріг класифікації 0.5 відповідає припущенню рівної вартості хибнонегативних і хибнопозитивних рішень. Деталі й застереження наведено у [звіті](docs/report.md) та [документі EDA](docs/eda_analysis.md).
 
+## Веб-застосунок
+
+Інтерфейс розроблено так, щоб результат було видно на одному екрані одразу після прогнозу.
+
+- **Бічна панель:** режим роботи (один клієнт / пакетна обробка CSV), вибір моделі, метрики обраної моделі на holdout та кнопка *Reset Results* (очищає збережені результати й поля форми).
+- **Вкладка Prediction, Single Client:** форма введення зліва, результат справа: ймовірність відтоку, рівень ризику, прогнозний клас, впевненість, індикатор ризику та рекомендації щодо утримання.
+- **Вкладка Prediction, Batch Processing:** завантаження CSV, вкладка *Overview* (кількість і частка відтоку, клієнти з високим ризиком, розподіл ризиків, гістограма ймовірностей) та вкладка *Detailed results* з таблицею й завантаженням CSV.
+- **Вкладка Model comparison:**
+  - *Ranking*: таблиця метрик і графік ROC-AUC для всіх моделей;
+  - *ROC curves*: усі моделі на одному графіку (обрана модель виділена, є режим збільшення);
+  - *Confusion matrix*: для обраної моделі з повзунком порогу класифікації, що показує баланс precision/recall;
+  - *Feature importance*: топ-10 ознак для обраної моделі (недоступно для моделей без важливості ознак, наприклад KNN).
+
+ROC-криві та матриця помилок використовують `models/holdout_predictions.csv` з holdout-ймовірностями всіх моделей. Файл створюється командою `python -m src.export_holdout_predictions` з тим самим стратифікованим поділом 80/20 (`random_state=42`), що й в оцінці. Якщо файлу немає, ці дві вкладки покажуть підказку, а решта застосунку працюватиме як зазвичай.
+
 ## Запуск проєкту
 
 ### Локальний запуск
@@ -230,7 +274,13 @@ python src/model_training.py
 python src/model_evaluation.py
 ```
 
-4. Запустіть веб-застосунок:
+4. Збережіть holdout-прогнози всіх моделей (для вкладки порівняння моделей):
+
+```bash
+python -m src.export_holdout_predictions
+```
+
+5. Запустіть веб-застосунок:
 
 ```bash
 streamlit run app/main.py
